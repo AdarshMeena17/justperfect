@@ -7,11 +7,10 @@ export const site = {
   clientsReported: '25+', // as reported by the creators
   tools: ['Adobe After Effects', 'DaVinci Resolve'],
 
-  // Phone for WhatsApp: digits only, WITH country code, e.g. '919XXXXXXXXX'
-  phone: '',
+  phone: '+917389122140',
   // Human-readable phone shown in the footer, e.g. '+91 9XXXX XXXXX'
-  phoneDisplay: '',
-  email: '',
+  phoneDisplay: '+91 7389 122140',
+  email: 'harshitthakur246@gmail.com',
 
   instagram: {
     harshit: '', // full URL, e.g. 'https://instagram.com/...'
