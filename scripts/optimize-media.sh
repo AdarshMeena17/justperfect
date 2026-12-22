@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Creates lightweight web derivatives. Originals are never modified.
 #
-# Put originals in:   media-src/<category>/*.mp4|mov     (category = events, influencer, wedding,
-#                                                        basic-edits, business, gym-sports)
+# Put originals in:   media-src/<category>/*.mp4|mov
 # Outputs:            public/media/<category>/<name>.mp4  (H.264, max 720p, no audio, faststart)
 #                     public/media/<category>/<name>.webm (VP9, optional)
 #                     public/posters/<category>-<name>.jpg
@@ -11,8 +10,9 @@ set -euo pipefail
 command -v ffmpeg >/dev/null || { echo "ffmpeg not found. Install it first."; exit 1; }
 
 shopt -s nullglob
-for dir in media-src/*/; do
-  cat="$(basename "$dir")"
+for cat in events influencer basic-edits business gym-sports; do
+  dir="media-src/$cat/"
+  [[ -d "$dir" ]] || continue
   mkdir -p "public/media/$cat" public/posters
   for f in "$dir"*.{mp4,mov,MP4,MOV}; do
     name="$(basename "${f%.*}")"

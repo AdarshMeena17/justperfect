@@ -10,7 +10,7 @@
 // Every entry below is a PLACEHOLDER, not client work.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const CATEGORIES = ['Events', 'Influencer', 'Business', 'Weddings', 'Basic Edits', 'Gym & Sports'];
+export const CATEGORIES = ['Events', 'Influencer', 'Business', 'Basic Edits', 'Gym & Sports'];
 
 const item = (
   id,
@@ -143,32 +143,6 @@ item(
   '/media/influencer/5.mp4'
 ),
 item(
-  'wed-01',
-  'Weddings',
-  'Wedding Reel 01',
-  'portrait',
-  3,
-  '/media/wedding/01.mp4'
-
-),
-
-item(
-  'wed-02',
-  'Weddings',
-  'Wedding Reel 02',
-  'portrait',
-  1,
-  '/media/wedding/02.mp4'
-
-),item(
-  'wed-03',
-  'Weddings',
-  'Wedding Reel 03',
-  'portrait',
-  3,
-  '/media/wedding/03.mp4'
-
-), item(
   'bus-01',
   'Business',
   'Brand Reel 01',
@@ -284,6 +258,6 @@ item(
 ];
 
 // Order shown in the infinite marquee (ids from `media`)
-export const marqueeIds = ['evt-01', 'inf-01', 'bus-01', 'wed-01', 'gym-01', 'edt-01', 'evt-02', 'inf-02', 'bus-02', 'wed-02', 'gym-02', 'edt-02'];
+export const marqueeIds = ['evt-01', 'inf-01', 'bus-01', 'gym-01', 'edt-01', 'evt-02', 'inf-02', 'bus-02', 'gym-02', 'edt-02'];
 
 export const marqueeItems = marqueeIds.map((id) => media.find((m) => m.id === id)).filter(Boolean);
