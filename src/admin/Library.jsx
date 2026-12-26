@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Star, Search, GripVertical, ArrowUp, ArrowDown, Pencil, Trash2, Film, X } from 'lucide-react';
+import { Star, Search, GripVertical, ArrowUp, ArrowDown, Pencil, Trash2, Film, X, Image as ImageIcon } from 'lucide-react';
 import { Cover, Modal, Notice, FilePicker, upload, Submit, useLocalUrl, Confirm } from './common';
+import ThumbnailFramePicker from './ThumbnailFramePicker';
 
 export function VideoEditor({ item, studio, save, close }) {
   const { catalog, uploads } = studio;
@@ -11,14 +12,32 @@ export function VideoEditor({ item, studio, save, close }) {
   });
   const [video, setVideo] = useState(null);
   const [image, setImage] = useState(null);
+  const [fromFrame, setFromFrame] = useState(false);
+  const [choosingFrame, setChoosingFrame] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const src = useLocalUrl(video) || item?.src;
-  const poster = useLocalUrl(image) || (!video && item?.poster) || undefined;
+  const videoUrl = useLocalUrl(video);
+  const imageUrl = useLocalUrl(image);
+  const src = video ? videoUrl : item?.src;
+  const poster = image ? imageUrl : (!video && item?.poster) || undefined;
+  function changeVideo(file) {
+    setVideo(file);
+    setChoosingFrame(false);
+    if (fromFrame) {
+      setImage(null);
+      setFromFrame(false);
+    }
+  }
+  function changeThumbnail(file, frame = false) {
+    setImage(file);
+    setFromFrame(frame);
+    setChoosingFrame(false);
+  }
   const field = name => ({ value: form[name], onChange: e => setForm({ ...form, [name]: e.target.value }) });
   const toggle = name => ({ type: 'checkbox', checked: form[name], onChange: e => setForm({ ...form, [name]: e.target.checked }) });
   async function submit(e) {
     e.preventDefault();
+    if (choosingFrame) return;
     setBusy('Saving…');
     setError('');
     let file, cover;
@@ -36,8 +55,8 @@ export function VideoEditor({ item, studio, save, close }) {
   return <Modal title={item ? 'Edit video' : 'Add video'} close={close} busy={!!busy}>
     <form onSubmit={submit}>
       <fieldset className="fields" disabled={!!busy}>
-        {src && <video key={src + poster} className="player" controls playsInline preload="none" poster={poster} src={src} />}
-        <FilePicker kind="video" label={item ? 'Replace video' : 'Select or drop your video'} enabled={uploads} file={video} onFile={setVideo}/>
+        {src && !choosingFrame && <video key={src} className="player" controls playsInline preload="none" poster={poster} src={src} />}
+        <FilePicker kind="video" label={item ? 'Replace video' : 'Select or drop your video'} enabled={uploads} file={video} onFile={changeVideo}/>
         <label>Title<input required maxLength={95} placeholder="Project name" {...field('title')}/></label>
         <div className="pair">
           <label>Category<select {...field('category')}>{catalog.categories.map(c => <option key={c}>{c}</option>)}</select></label>
@@ -45,14 +64,27 @@ export function VideoEditor({ item, studio, save, close }) {
         </div>
         {(!!video || !item) && <small>The frame is detected on upload. A new video replaces the previous thumbnail.</small>}
         <label>Description<textarea maxLength={650} placeholder="What went into this film?" {...field('description')}/></label>
-        <FilePicker kind="image" label="Custom thumbnail (optional)" enabled={uploads} file={image} onFile={setImage}/>
+        <section className="thumbnail-settings" aria-label="Thumbnail settings">
+          <div className="thumbnail-settings__summary">
+            {poster && <img src={poster} alt="Thumbnail preview" className="thumbnail-settings__image"/>}
+            <div>
+              <strong>Thumbnail</strong>
+              <small>{image ? (fromFrame ? 'Video frame selected' : 'Custom image selected') : poster ? 'Current thumbnail' : 'Automatic video thumbnail'}</small>
+              {!choosingFrame && <button type="button" className="jp-btn" disabled={!uploads || !src}
+                onClick={() => setChoosingFrame(true)}><ImageIcon/>Choose video frame</button>}
+            </div>
+          </div>
+          {choosingFrame && src && <ThumbnailFramePicker key={src} src={src}
+            onSelect={file => changeThumbnail(file, true)} onCancel={() => setChoosingFrame(false)}/>}
+          <FilePicker kind="image" label="Custom thumbnail (optional)" enabled={uploads} file={image} onFile={changeThumbnail}/>
+        </section>
         <label className="toggle"><input {...toggle('featured')}/>Feature in the homepage reel</label>
         <label className="toggle"><input {...toggle('published')}/>Publish on the website</label>
         <small>Drafts stay out of the gallery. Anyone with the direct media URL can still access the file.</small>
         <Notice>{error}</Notice>
       </fieldset>
       <footer><button type="button" className="jp-btn" onClick={close} disabled={!!busy}>Cancel</button>
-        <Submit disabled={!item && !video} busy={busy} label={form.published ? 'Save & publish' : 'Save draft'}/></footer>
+        <Submit disabled={choosingFrame || (!item && !video)} busy={busy} label={form.published ? 'Save & publish' : 'Save draft'}/></footer>
     </form>
   </Modal>;
 }

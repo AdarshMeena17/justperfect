@@ -66,14 +66,14 @@ export function FilePicker({ kind, enabled, onFile, file, label }) {
   </div>;
 }
 export function useLocalUrl(file) {
-  const [url, setUrl] = useState();
+  const [selection, setSelection] = useState(null);
   useEffect(() => {
-    if (!file) { setUrl(undefined); return; }
-    const value = URL.createObjectURL(file);
-    setUrl(value);
-    return () => URL.revokeObjectURL(value);
+    if (!file) { setSelection(null); return; }
+    const url = URL.createObjectURL(file);
+    setSelection({ file, url });
+    return () => URL.revokeObjectURL(url);
   }, [file]);
-  return url;
+  return selection && selection.file === file ? selection.url : undefined;
 }
 // Keep the verified upload ID while retrying a failed catalog save.
 const uploads = new WeakMap();

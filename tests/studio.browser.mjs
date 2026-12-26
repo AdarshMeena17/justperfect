@@ -101,7 +101,7 @@ before(async () => {
     if (url.startsWith('https://res.cloudinary.com/' + cloudName + '/')) {
       const image = url.includes('/image/upload') || url.endsWith('.jpg');
       return route.fulfill({ path: 'public' + (image ? media[0].poster : media[0].src),
-        contentType: image ? 'image/jpeg' : 'video/mp4' });
+        contentType: image ? 'image/jpeg' : 'video/mp4', headers: { 'access-control-allow-origin': '*' } });
     }
     if (url.startsWith(base + '/')) return route.continue();
     return route.abort();
@@ -230,7 +230,70 @@ test('responsive public and admin layouts and mobile admin navigation', async ()
   await navigate('Video library');
 });
 
+test('existing video thumbnail can be generated from a selected frame, cropped, zoomed, and saved without uploading video', async () => {
+  const before = await Catalog.findById('studio').lean();
+  const item = before.videos.find(video => video.id === media[0].id);
+  const count = uploads;
+  await button(admin, 'Edit ' + item.title).click();
+  await button(admin, 'Choose video frame').click();
+  const picker = admin.locator('.frame-editor');
+  const time = picker.getByRole('slider', { name: 'Thumbnail frame time' });
+  await admin.waitForFunction(() => Number(document.querySelector('[aria-label="Thumbnail frame time"]')?.max) > 0);
+  const max = Number(await time.getAttribute('max'));
+  await time.fill(String(Math.min(2, Math.floor(max * 10) / 10)));
+  await picker.getByLabel('Crop ratio').selectOption('square');
+  await picker.getByRole('slider', { name: 'Thumbnail zoom' }).fill('1.5');
+  await picker.getByRole('slider', { name: 'Horizontal crop position' }).fill('75');
+  await picker.getByRole('slider', { name: 'Vertical crop position' }).fill('25');
+  await admin.waitForFunction(() => {
+    const canvas = document.querySelector('.frame-editor canvas');
+    return canvas && canvas.width === canvas.height && canvas.width > 0;
+  });
+  await button(picker, 'Use this thumbnail').click();
+  await picker.waitFor({ state: 'detached' });
+  await admin.getByText('Video frame selected', { exact: true }).waitFor();
+  const image = admin.getByAltText('Thumbnail preview', { exact: true });
+  await admin.waitForFunction(() => {
+    const img = document.querySelector('.thumbnail-settings__image');
+    return img?.src.startsWith('blob:') && img.naturalWidth > 0 && img.naturalWidth === img.naturalHeight;
+  });
+  assert((await image.getAttribute('src')).startsWith('blob:'));
+  await button(admin, 'Save & publish').click();
+  await admin.locator('dialog').waitFor({ state: 'detached' });
+  const after = await Catalog.findById('studio').lean();
+  const updated = after.videos.find(video => video.id === item.id);
+  assert.equal(after.videos.length, before.videos.length);
+  assert.equal(updated.src, item.src);
+  assert(updated.coverId && updated.poster.includes(updated.coverId));
+  assert.equal(uploads, count + 1);
+  assert.equal(files.get(updated.coverId), 'image');
+  await loadPublic(25);
+  assert((await publicPage.locator('.grid__card').first().locator('img').getAttribute('src')).includes(updated.coverId));
+});
+
+test('a newly selected local video supports frame cropping and switching to a custom thumbnail before saving', async () => {
+  const count = uploads;
+  await button(admin, 'Add video').click();
+  await admin.getByLabel('Select or drop your video').setInputFiles('public' + media[0].src);
+  await button(admin, 'Choose video frame').click();
+  const picker = admin.locator('.frame-editor');
+  await picker.getByLabel('Crop ratio').selectOption('landscape');
+  await picker.getByRole('slider', { name: 'Thumbnail zoom' }).fill('2');
+  await button(picker, 'Use this thumbnail').click();
+  await picker.waitFor({ state: 'detached' });
+  await admin.waitForFunction(() => {
+    const img = document.querySelector('.thumbnail-settings__image');
+    return img?.naturalWidth > 0 && Math.abs(img.naturalWidth / img.naturalHeight - 16 / 9) < 0.02;
+  });
+  await admin.getByLabel('Custom thumbnail (optional)').setInputFiles('public' + media[0].poster);
+  await admin.getByText('Custom image selected', { exact: true }).waitFor();
+  await button(admin.locator('dialog').locator('footer'), 'Cancel').click();
+  await admin.locator('dialog').waitFor({ state: 'detached' });
+  assert.equal(uploads, count);
+});
+
 test('mock upload retries without uploading again, draft remains hidden, publish updates dashboard and gallery', async () => {
+  const count = uploads;
   await button(admin, 'Add video').click();
   await admin.getByLabel('Select or drop your video').setInputFiles({
     name: 'mock.mp4', mimeType: 'video/mp4', buffer: Buffer.from('simulated video'),
@@ -243,11 +306,11 @@ test('mock upload retries without uploading again, draft remains hidden, publish
   await button(admin, 'Save draft').click();
   await admin.getByText(/invalid media delivery URL/).waitFor();
   assert.equal((await Catalog.findById('studio').lean()).videos.length, 25);
-  assert.equal(uploads, 2);
+  assert.equal(uploads, count + 2);
   await button(admin, 'Save draft').click();
   await admin.locator('dialog').waitFor({ state: 'detached' });
   await waitCount(admin, '.film-main', 26);
-  assert.equal(uploads, 2);
+  assert.equal(uploads, count + 2);
   const draft = (await Catalog.findById('studio').lean()).videos[0];
   uploadedId = draft.id;
   assert.equal(draft.published, false);
@@ -256,9 +319,16 @@ test('mock upload retries without uploading again, draft remains hidden, publish
   await loadPublic(25);
   assert.equal(await publicPage.getByText('Browser QA film', { exact: true }).count(), 0);
   await button(admin, 'Edit Browser QA film').click();
+  await button(admin, 'Choose video frame').click();
+  const picker = admin.locator('.frame-editor');
+  await picker.getByLabel('Crop ratio').selectOption('portrait');
+  await button(picker, 'Use this thumbnail').click();
+  await picker.waitFor({ state: 'detached' });
+  await admin.getByText('Video frame selected', { exact: true }).waitFor();
   await admin.getByLabel('Publish on the website').check();
   await button(admin, 'Save & publish').click();
   await admin.locator('dialog').waitFor({ state: 'detached' });
+  assert.equal(uploads, count + 3);
   await loadPublic(26);
   await waitCount(publicPage, '.mq__half:first-child li', 11);
   const thumbnail = publicPage.locator('.grid__card img').first();
@@ -295,6 +365,7 @@ test('persisted session, catalog and public count survive a full application pro
 });
 
 test('featured ordering, unpublish and delete propagate to public website without another upload', async () => {
+  const count = uploads;
   await navigate('Featured reel');
   await button(admin, 'Move down Browser QA film').click();
   await admin.locator('.film-main').first().filter({ hasText: media[0].title }).waitFor();
@@ -310,7 +381,7 @@ test('featured ordering, unpublish and delete propagate to public website withou
   await button(admin.locator('dialog'), 'Remove').click();
   await admin.locator('dialog').waitFor({ state: 'detached' });
   await waitCount(admin, '.film-main', 25);
-  assert.equal(uploads, 2);
+  assert.equal(uploads, count);
 });
 
 test('booking validation, WhatsApp/email links, enquiry inbox, status and delete', async () => {
