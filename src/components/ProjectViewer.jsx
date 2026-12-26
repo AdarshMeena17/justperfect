@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react';
 import { lockScroll } from '../lib/scroll';
 import { Poster } from './MediaCard';
-import { media } from '../data/media';
 
-export default function ProjectViewer({ item, onClose }) {
+
+export default function ProjectViewer({ item, onClose, trigger }) {
   const closeRef = useRef(null);
   const boxRef = useRef(null);
 
   useEffect(() => {
     if (!item) return;
-    const prev = document.activeElement;
+    const prev = trigger || document.activeElement;
     lockScroll(true);
     closeRef.current && closeRef.current.focus();
     const onKey = (e) => {
@@ -26,9 +26,9 @@ export default function ProjectViewer({ item, onClose }) {
     return () => {
       window.removeEventListener('keydown', onKey);
       lockScroll(false);
-      prev && prev.focus && prev.focus();
+      if (prev?.isConnected) prev.focus({ preventScroll: true });
     };
-  }, [item, onClose]);
+  }, [item, onClose, trigger]);
 
   if (!item) return null;
   const hasVideo = Boolean(item.src);
@@ -53,7 +53,7 @@ export default function ProjectViewer({ item, onClose }) {
             />
           ) : (
             <div className="viewer__poster">
-              <Poster item={item} index={media.indexOf(item)} />
+              <Poster item={item} index={0} />
               <p className="viewer__soon mono">Footage coming soon</p>
             </div>
           )}

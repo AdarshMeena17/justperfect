@@ -1,10 +1,10 @@
 import { useRef } from 'react';
 import { gsap, ScrollTrigger, useGSAP, prefersReduced } from '../lib/gsap';
-import { site } from '../config/site';
+
 
 /** Modular panel: pass `portrait` in site.founders to swap in a real photo later. */
 function DuoPanel({ person, idx }) {
-  const insta = site.instagram[person.id];
+  const insta = person.instagram;
   return (
     <article className={`duo__panel duo__panel--${idx}`}>
       <div className="duo__art">
@@ -30,7 +30,7 @@ function DuoPanel({ person, idx }) {
   );
 }
 
-export default function DuoSection() {
+export default function DuoSection({ site }) {
   const ref = useRef(null);
   useGSAP(
     () => {
@@ -97,7 +97,7 @@ export default function DuoSection() {
         <p className="eyebrow mono">(03) The duo</p>
         <h2 id="duo-h" className="sec-title">Two people behind every frame</h2>
         <p className="duo__copy">
-          Harshit Thakur and Deepesh Solanki are a two-person team of filmmakers and video editors based in Indore, Madhya Pradesh. They report having worked with {site.clientsReported} clients, cutting in {site.tools.join(' and ')}.
+          {site.founders.map(f => f.name).join(' and ')} are a two-person team of filmmakers and video editors based in Indore, Madhya Pradesh. They report having worked with {site.clientsReported} clients, cutting in {site.tools.join(' and ')}.
         </p>
       </div>
       <div className="duo__panels">

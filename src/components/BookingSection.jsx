@@ -1,21 +1,13 @@
 import { useRef, useState } from 'react';
-import { CATEGORIES } from '../data/media';
-import { site } from '../config/site';
+import { extras, today, validate, fieldLimits } from '../lib/booking';
+import { request } from '../lib/api';
 import { buildMessage, copyText, mailLink, waLink } from '../lib/contact';
 
 const EMPTY = { name: '', phone: '', instagram: '', type: '', date: '', location: '', budget: '', brief: '' };
-const TYPES = [...CATEGORIES, 'Shoot + edit', 'Editing only', 'Something else'];
-
-function validate(v) {
-  const e = {};
-  if (!v.name.trim()) e.name = 'Please tell us your name.';
-  if (v.phone.replace(/\D/g, '').length < 8) e.phone = 'Enter a contact number with at least 8 digits.';
-  if (!v.type) e.type = 'Choose a project type.';
-  if (v.brief.trim().length < 10) e.brief = 'Add a short description (at least 10 characters).';
-  return e;
-}
-
-export default function BookingSection() {
+export default function BookingSection({ categories, site, online }) {
+  const TYPES = [...categories, ...extras];
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
   const [v, setV] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
@@ -23,17 +15,33 @@ export default function BookingSection() {
   const [locked, setLocked] = useState(false);
   const formRef = useRef(null);
 
-  const set = (k) => (e) => setV((s) => ({ ...s, [k]: e.target.value }));
+  const set = (k) => (e) => {
+    const value = e.target.value;
+    setV(s => ({ ...s, [k]: value }));
+    setMessage('');
+    setStatus('');
+    setSent(false);
+  };
+  const send = async () => {
+    if (sent || sending || !message) return;
+    setSending(true);
+    try {
+      await request('enquire', { consent: true, fields: v });
+      setSent(true);
+      setStatus('Your enquiry is in our studio inbox.');
+    } catch (err) { setStatus(err.message || 'Please try WhatsApp or email.'); }
+    finally { setSending(false); }
+  };
 
   const onSubmit = (ev) => {
     ev.preventDefault();
-    const errs = validate(v);
+    if (sending || sent) return;
+    const errs = validate(v, TYPES);
     setErrors(errs);
     if (Object.keys(errs).length) {
       setMessage('');
       setStatus('Please fix the highlighted fields.');
-      const first = formRef.current.querySelector('[aria-invalid="true"]');
-      first && first.focus();
+      requestAnimationFrame(() => formRef.current?.querySelector('[aria-invalid="true"]')?.focus());
       return;
     }
     setMessage(buildMessage(v));
@@ -49,8 +57,8 @@ export default function BookingSection() {
     setStatus((await copyText(message)) ? 'Enquiry copied to clipboard.' : 'Could not copy. Select the text and copy it manually.');
   };
 
-  const wa = message ? waLink(message) : '';
-  const mail = message ? mailLink(message) : '';
+  const wa = message ? waLink(message, site.phone) : '';
+  const mail = message ? mailLink(message, site.email) : '';
   const fld = (k, label, props = {}, req = false) => (
     <div className={`fld ${errors[k] ? 'has-err' : ''}`}>
       <label htmlFor={`f-${k}`}>
@@ -59,7 +67,7 @@ export default function BookingSection() {
       </label>
       <input
         id={`f-${k}`}
-        value={v[k]}
+        disabled={sending} maxLength={fieldLimits[k]} value={v[k]}
         onChange={set(k)}
         aria-invalid={errors[k] ? 'true' : undefined}
         aria-describedby={errors[k] ? `e-${k}` : undefined}
@@ -78,7 +86,7 @@ export default function BookingSection() {
           YOU BRING<br />THE IDEA.<br /><em>WE&rsquo;LL MAKE IT MOVE.</em>
         </h2>
         <p className="book__sub">
-          Fill in the enquiry, then send it on WhatsApp or by email. Nothing is stored or sent by this website.
+          Prepare your message, then choose how to send it. Preparing a message does not send or save it.
         </p>
         {(!site.phone || !site.email) && (
           <p className="notice mono">
@@ -98,7 +106,7 @@ export default function BookingSection() {
           {fld('instagram', 'Instagram handle', { placeholder: '@yourhandle' })}
           <div className={`fld ${errors.type ? 'has-err' : ''}`}>
             <label htmlFor="f-type">Type of project<span aria-hidden="true"> *</span></label>
-            <select id="f-type" value={v.type} onChange={set('type')} aria-invalid={errors.type ? 'true' : undefined} aria-describedby={errors.type ? 'e-type' : undefined} required>
+            <select id="f-type" disabled={sending} value={v.type} onChange={set('type')} aria-invalid={errors.type ? 'true' : undefined} aria-describedby={errors.type ? 'e-type' : undefined} required>
               <option value="">Select…</option>
               {TYPES.map((t) => <option key={t}>{t}</option>)}
             </select>
@@ -106,23 +114,27 @@ export default function BookingSection() {
           </div>
         </div>
         <div className="form__row">
-          {fld('date', 'Preferred date', { type: 'date' })}
+          {fld('date', 'Preferred date', { type: 'date', min: today() })}
           {fld('location', 'Shoot location', { placeholder: 'e.g. Indore' })}
         </div>
         {fld('budget', 'Estimated budget', { placeholder: 'e.g. a range in ₹' })}
         <div className={`fld ${errors.brief ? 'has-err' : ''}`}>
           <label htmlFor="f-brief">Brief project description<span aria-hidden="true"> *</span></label>
-          <textarea id="f-brief" rows="4" value={v.brief} onChange={set('brief')} aria-invalid={errors.brief ? 'true' : undefined} aria-describedby={errors.brief ? 'e-brief' : undefined} required />
+          <textarea id="f-brief" disabled={sending} maxLength={fieldLimits.brief} rows="4" value={v.brief} onChange={set('brief')} aria-invalid={errors.brief ? 'true' : undefined} aria-describedby={errors.brief ? 'e-brief' : undefined} required />
           {errors.brief && <p className="err" id="e-brief">{errors.brief}</p>}
         </div>
 
-        <button type="submit" className="btn btn--accent">Prepare enquiry</button>
+        {!message && <button type="submit" className="btn btn--accent">Prepare enquiry</button>}
         <p className="status mono" role="status" aria-live="polite">{status}</p>
 
         {message && (
           <div className="out">
             <pre className="out__msg">{message}</pre>
+            {online && <p>{sent ? 'Sent to studio.' : 'Choose “Send to studio” to share your details with JUSTPERFECT. We’ll store them to respond to your enquiry.'}</p>}
             <div className="out__actions">
+              {online && !sent && <button type="button" className="btn btn--accent btn--sm" disabled={sending} onClick={send}>
+                {sending ? 'Sending…' : 'Send to studio'}
+              </button>}
               {wa ? (
                 <a className="btn btn--accent btn--sm" href={wa} target="_blank" rel="noopener noreferrer" aria-disabled={locked} onClick={(e) => (locked ? e.preventDefault() : lock())}>
                   Send on WhatsApp

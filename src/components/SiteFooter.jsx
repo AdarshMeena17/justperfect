@@ -1,11 +1,8 @@
-import { nav, site } from '../config/site';
+import { nav } from '../config/site';
 import { Anchor } from '../lib/ui';
 
-export default function SiteFooter() {
-  const insta = [
-    { n: 'Harshit Thakur', u: site.instagram.harshit },
-    { n: 'Deepesh Solanki', u: site.instagram.deepesh },
-  ].filter((i) => i.u);
+export default function SiteFooter({ site }) {
+  const insta = site.founders.map(f => ({ n: f.name, u: site.instagram[f.id] })).filter(i => i.u);
   const hasContact = site.email || site.phoneDisplay || site.phone;
 
   return (

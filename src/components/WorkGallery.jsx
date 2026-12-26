@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CATEGORIES, media } from '../data/media';
+import { useLayoutEffect } from 'react';
+import { refreshScroll } from '../lib/scroll';
 import MediaCard from './MediaCard';
 
 // Editorial rhythm: each trio of cards sums to 12 columns, with deliberate vertical offsets.
@@ -12,9 +13,10 @@ const PATTERN = [
   { span: 4, ratio: '4 / 5', off: 64 },
 ];
 
-export default function WorkGallery({ onOpen }) {
+export default function WorkGallery({ onOpen, categories, media, blocked, loading, error, retry }) {
   const [cat, setCat] = useState('All');
-  const list = useMemo(() => (cat === 'All' ? media : media.filter((m) => m.category === cat)), [cat]);
+  const list = useMemo(() => (cat === 'All' ? media : media.filter((m) => m.category === cat)), [cat, media]);
+  useLayoutEffect(() => { refreshScroll(); }, [cat, media.length]);
 
   return (
     <section className="work" id="work" aria-labelledby="work-h">
@@ -24,7 +26,7 @@ export default function WorkGallery({ onOpen }) {
       </header>
 
       <div className="chips" role="group" aria-label="Filter by category" data-reveal>
-        {['All', ...CATEGORIES].map((c) => (
+        {['All', ...categories].map((c) => (
           <button key={c} type="button" className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
             {c}
           </button>
@@ -34,12 +36,15 @@ export default function WorkGallery({ onOpen }) {
         </span>
       </div>
 
+      {!list.length && <p role="status">{loading ? 'Loading films…' : error ?
+        <>Could not load the portfolio. <button className="link" onClick={retry}>Try again</button></> :
+        'New work coming soon.'}</p>}
       <ul className="grid" key={cat}>
         {list.map((item, i) => {
           const p = PATTERN[i % PATTERN.length];
           return (
             <li key={item.id} className="grid__cell" style={{ '--span': p.span, '--ratio': p.ratio, '--off': `${p.off}px` }}>
-              <MediaCard item={item} index={media.indexOf(item)} onOpen={onOpen} className="grid__card" />
+              <MediaCard blocked={blocked} item={item} index={media.indexOf(item)} onOpen={onOpen} className="grid__card" />
               <p className="grid__cap">
                 <span className="mono">{item.category}</span>
                 <span>{item.title}</span>

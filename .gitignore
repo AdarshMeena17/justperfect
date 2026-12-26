@@ -5,3 +5,7 @@ media-src
 
 # Original video backups - do not commit
 media-src/
+
+.env*
+!.env.example
+.vercel/

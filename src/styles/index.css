@@ -292,3 +292,8 @@ section { position: relative; }
   .hero__tag, .hero__meta, .hero__cta { opacity: 1; }
   .hero { height: 130vh; }
 }
+
+.grid__cap, .viewer__info, .out__msg, .mc__title { overflow-wrap: anywhere; }
+.grid__cell, .form, .fld, .grid__cap > span { min-width: 0; }
+.grid__cap > span:last-child { text-align: right; }
+.chips { flex-wrap: wrap; }

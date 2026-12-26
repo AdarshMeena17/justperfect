@@ -1,12 +1,10 @@
 import { site } from '../config/site';
 
-export const waLink = (msg) =>
-  site.phone ? `https://wa.me/${site.phone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}` : '';
+export const waLink = (msg, phone) =>
+  phone ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}` : '';
 
-export const mailLink = (msg, subject = 'Project enquiry — JUSTPERFECT') =>
-  site.email
-    ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(site.email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`
-    : '';
+export const mailLink = (msg, email) =>
+  email ? `mailto:${email}?subject=${encodeURIComponent('Project enquiry — JUSTPERFECT')}&body=${encodeURIComponent(msg)}` : '';
 
 export function buildMessage(v) {
   const line = (k, val) => (val && val.trim() ? `${k}: ${val.trim()}` : null);

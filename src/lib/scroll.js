@@ -22,7 +22,13 @@ export function lockScroll(lock) {
   if (lenis) (lock ? lenis.stop() : lenis.start());
 }
 
+export function refreshScroll() {
+  lenis?.resize();
+  ScrollTrigger.refresh();
+}
+
 export function scrollToId(id) {
+  lenis?.resize();
   const el = document.getElementById(id);
   if (!el) return;
   if (lenis) lenis.scrollTo(el, { duration: 1.4 });

@@ -15,10 +15,9 @@ export function Poster({ item, index }) {
 
 /**
  * One card, three states: generated placeholder → poster image → video.
- * Video only downloads/plays while on (or near) screen and degrades on error.
+ * Visible cards preview automatically unless motion or data saving is enabled.
  */
-export default function MediaCard({ item, index, onOpen, caption = false, className = '' }) {
-  const rootRef = useRef(null);
+export default function MediaCard({ item, index, onOpen, caption = false, blocked, className = '' }) {
   const videoRef = useRef(null);
   const [posterFailed, setPosterFailed] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
@@ -28,36 +27,33 @@ export default function MediaCard({ item, index, onOpen, caption = false, classN
   const hasPoster = Boolean(item.poster) && !posterFailed;
 
   useEffect(() => {
-    if (!hasVideo) return;
-    const v = videoRef.current;
-    const el = rootRef.current;
-    if (!v || !el) return;
-    const reduced = prefersReduced();
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          if (!v.getAttribute('src')) {
-            const useWebm = item.srcWebm && v.canPlayType('video/webm');
-            v.src = useWebm ? item.srcWebm : item.src;
-            v.load();
-          }
-          if (!reduced) v.play().catch(() => {});
-        } else {
-          v.pause();
-        }
-      },
-      { threshold: 0.2, rootMargin: '120px' }
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, [hasVideo, item.src, item.srcWebm]);
+    const video = videoRef.current;
+    if (!video || blocked || !hasVideo || prefersReduced() || navigator.connection?.saveData) return;
+    let visible = false;
+    const update = () => {
+      if (!visible || document.hidden) { video.pause(); return; }
+      if (!video.getAttribute('src')) video.src = item.src;
+      video.play().catch(() => {});
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      update();
+    }, { threshold: 0.2, rootMargin: '120px' });
+    observer.observe(video);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      observer.disconnect();
+      video.pause();
+      setPlaying(false);
+    };
+  }, [hasVideo, blocked, item.src]);
 
   return (
     <button
       type="button"
-      ref={rootRef}
       className={`mc mc--${item.orientation} ${className}`}
-      onClick={() => onOpen && onOpen(item)}
+      onClick={event => onOpen?.(item, event.currentTarget)}
       aria-label={`Open ${item.title}, ${item.category}`}
     >
       {hasPoster ? (
@@ -73,7 +69,6 @@ export default function MediaCard({ item, index, onOpen, caption = false, classN
           loop
           playsInline
           preload="none"
-          poster={hasPoster ? item.poster : undefined}
           onPlaying={() => setPlaying(true)}
           onError={() => setVideoFailed(true)}
           aria-hidden="true"
