@@ -3,7 +3,14 @@ import { createRoot } from 'react-dom/client';
 import './styles/index.css';
 
 const admin = /^\/admin(\/|$)/.test(location.pathname);
-const entry = admin ? import('./admin/Admin.jsx') : import('./App.jsx');
+// Keep each dynamic import in its own loader so Vite includes the CSS
+// dependencies for that route in its production preload list.
+async function loadPage() {
+  if (admin) {
+    return (await import('./admin/Admin.jsx')).default;
+  }
+  return (await import('./App.jsx')).default;
+}
 const root = createRoot(document.getElementById('root'));
-entry.then(({ default: App }) => root.render(<React.StrictMode><App /></React.StrictMode>))
+loadPage().then(App => root.render(<React.StrictMode><App /></React.StrictMode>))
   .catch(() => root.render(<p>Unable to load this page. <a href={location.href}>Reload</a></p>));

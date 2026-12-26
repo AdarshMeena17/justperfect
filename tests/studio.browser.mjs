@@ -126,6 +126,10 @@ after(async () => {
 test('built admin routes, invalid and valid login, HttpOnly cookie, and hard reload', async () => {
   await admin.goto(base + '/admin/videos');
   await button(admin, 'Sign in').waitFor();
+  assert.equal(await admin.locator('.login').evaluate(el => getComputedStyle(el).display), 'grid');
+  assert(await admin.evaluate(() => [...document.styleSheets].some(sheet =>
+    sheet.href && /\/assets\/Admin-[\w-]+\.css$/.test(new URL(sheet.href).pathname)
+  )), 'The production admin stylesheet must be loaded on direct navigation.');
   assert.equal(await admin.locator('.film-main').count(), 0);
   await admin.locator('[name=email]').fill(email);
   await admin.locator('[name=password]').fill('incorrect');
